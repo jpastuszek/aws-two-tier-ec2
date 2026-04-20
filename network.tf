@@ -125,3 +125,102 @@ resource "aws_route_table_association" "external" {
   subnet_id      = aws_subnet.external[each.key].id
   route_table_id = aws_route_table.external.id
 }
+
+# Security Groups
+
+# Access to the internet
+resource "aws_security_group" "outband" {
+  name        = "outband"
+  description = "Allow all outbound traffic"
+  vpc_id      = aws_vpc.main.id
+
+  tags = {
+    Name = "outband"
+  }
+}
+
+resource "aws_vpc_security_group_egress_rule" "outband-ipv4" {
+  security_group_id = aws_security_group.outband.id
+  cidr_ipv4         = "0.0.0.0/0" # Any IP
+  ip_protocol       = "-1"        # All protocols and ports
+}
+
+# Access to services hosted
+
+# HTTPS services
+resource "aws_security_group" "service_https" {
+  name        = "service_https"
+  description = "Allow HTTPS inbound traffic"
+  vpc_id      = aws_vpc.main.id
+
+  tags = {
+    Name = "service_https"
+  }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "service_https-ipv4" {
+  security_group_id = aws_security_group.service_https.id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+}
+
+resource "aws_vpc_security_group_ingress_rule" "service_https-ipv6" {
+  security_group_id = aws_security_group.service_https.id
+  cidr_ipv6         = "::/0"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+}
+
+# Internall access
+
+# Access to instances for administraiton puposes
+resource "aws_security_group" "admin_access" {
+  name        = "admin_access"
+  description = "Allow administration access to instances"
+  vpc_id      = aws_vpc.main.id
+
+  tags = {
+    Name = "admin_access"
+  }
+}
+
+# Allow access to VPC network
+resource "aws_vpc_security_group_egress_rule" "admin_access-ssh_ipv4" {
+  security_group_id = aws_security_group.admin_access.id
+  cidr_ipv4         = aws_vpc.main.cidr_block
+  ip_protocol       = "tcp"
+  from_port         = 22
+  to_port           = 22
+}
+
+# SSH access
+resource "aws_security_group" "admin_service_ssh" {
+  name        = "admin_service_ssh"
+  description = "Allow SSH inbound traffic from admin_access"
+  vpc_id      = aws_vpc.main.id
+
+  tags = {
+    Name = "admin_service_ssh"
+  }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "admin_service_ssh-ipv4" {
+  security_group_id            = aws_security_group.admin_service_ssh.id
+  referenced_security_group_id = aws_security_group.admin_access.id
+  ip_protocol                  = "tcp"
+  from_port                    = 22
+  to_port                      = 22
+}
+
+# Endpoints
+
+# EC2 Instance Connect Endpoint for SSH access to instances
+resource "aws_ec2_instance_connect_endpoint" "external" {
+  # Set up only one due to low quota on free account
+  for_each           = toset(slice(sort(data.aws_availability_zones.available.names), 0, 1))
+  subnet_id          = aws_subnet.external[each.value].id
+  security_group_ids = [aws_security_group.admin_access.id]
+}
