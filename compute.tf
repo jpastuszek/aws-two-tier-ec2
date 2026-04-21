@@ -54,10 +54,10 @@ resource "aws_iam_instance_profile" "frontend" {
   role = aws_iam_role.frontend.name
 }
 
-# Find latest Amazon provided AMI for Debian
+# Find latest Amazon provided AMI for Ubuntu 24.04
 data "aws_ami" "debian" {
   owners      = ["amazon"]
-  name_regex  = "^debian-13-amd64-"
+  name_regex  = "ubuntu-noble-24.04-amd64-server-"
   most_recent = true
 }
 
