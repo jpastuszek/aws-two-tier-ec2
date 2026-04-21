@@ -1,3 +1,59 @@
+# Access to services hosted
+
+# HTTPS services
+resource "aws_security_group" "service_https" {
+  name        = "service_https"
+  description = "Allow HTTPS inbound traffic"
+  vpc_id      = aws_vpc.main.id
+
+  tags = {
+    Name = "service_https"
+  }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "service_https-ipv4" {
+  security_group_id = aws_security_group.service_https.id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+}
+
+resource "aws_vpc_security_group_ingress_rule" "service_https-ipv6" {
+  security_group_id = aws_security_group.service_https.id
+  cidr_ipv6         = "::/0"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+}
+
+# Roles and profiles
+
+# Allow EC2 instance to assum this role
+data "aws_iam_policy_document" "ec2_assume_role" {
+  statement {
+    effect = "Allow"
+
+    principals {
+      type        = "Service"
+      identifiers = ["ec2.amazonaws.com"]
+    }
+
+    actions = ["sts:AssumeRole"]
+  }
+}
+
+# Role for frontend instances
+resource "aws_iam_role" "frontend" {
+  name               = "frontend"
+  assume_role_policy = data.aws_iam_policy_document.ec2_assume_role.json
+}
+
+resource "aws_iam_instance_profile" "frontend" {
+  name = "frontend"
+  role = aws_iam_role.frontend.name
+}
+
 # Find latest Amazon provided AMI for Debian
 data "aws_ami" "debian" {
   owners      = ["amazon"]
@@ -8,28 +64,30 @@ data "aws_ami" "debian" {
 # TODO: profile, SG, keys?, mdsv2
 
 # Provision frontend instance to external subnet
-# resource "aws_instance" "frontend" {
-#   # Use latest Debina AMI
-#   ami           = data.aws_ami.debian.id
-#   instance_type = "t3.micro"
+resource "aws_instance" "frontend" {
+  # Use latest Debina AMI
+  ami           = data.aws_ami.debian.id
+  instance_type = "t3.micro"
 
-#   subnet_id = aws_subnet.external["eu-west-1a"].id
-#   security_groups = [
-#     aws_security_group.outband.id,
-#     aws_security_group.admin_service_ssh.id,
-#     aws_security_group.service_https.id,
-#   ]
+  subnet_id = aws_subnet.external["eu-west-1a"].id
+  security_groups = [
+    aws_security_group.outband.id,
+    aws_security_group.admin_service_ssh.id,
+    aws_security_group.service_https.id,
+  ]
 
-#   metadata_options {
-#     http_tokens = "required" # Enforce IMDSv2
-#   }
+  iam_instance_profile = aws_iam_instance_profile.frontend.name
 
-#   tags = {
-#     Name = "external"
-#   }
+  metadata_options {
+    http_tokens = "required" # Enforce IMDSv2
+  }
 
-#   # Don't recreate when new AMI is released
-#   lifecycle {
-#     ignore_changes = [ami]
-#   }
-# }
+  tags = {
+    Name = "external"
+  }
+
+  # Don't recreate when new AMI is released
+  lifecycle {
+    ignore_changes = [ami]
+  }
+}

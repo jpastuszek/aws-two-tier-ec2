@@ -1,3 +1,5 @@
 * outputs
 * README.md
 * GitHub actions: verify, test?
+* Global "managed by Terraform" tag and Environment: production
+* Assign permission boundaries?

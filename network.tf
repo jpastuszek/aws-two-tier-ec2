@@ -145,35 +145,6 @@ resource "aws_vpc_security_group_egress_rule" "outband-ipv4" {
   ip_protocol       = "-1"        # All protocols and ports
 }
 
-# Access to services hosted
-
-# HTTPS services
-resource "aws_security_group" "service_https" {
-  name        = "service_https"
-  description = "Allow HTTPS inbound traffic"
-  vpc_id      = aws_vpc.main.id
-
-  tags = {
-    Name = "service_https"
-  }
-}
-
-resource "aws_vpc_security_group_ingress_rule" "service_https-ipv4" {
-  security_group_id = aws_security_group.service_https.id
-  cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "tcp"
-  from_port         = 443
-  to_port           = 443
-}
-
-resource "aws_vpc_security_group_ingress_rule" "service_https-ipv6" {
-  security_group_id = aws_security_group.service_https.id
-  cidr_ipv6         = "::/0"
-  ip_protocol       = "tcp"
-  from_port         = 443
-  to_port           = 443
-}
-
 # Internall access
 
 # Access to instances for administraiton puposes
