@@ -96,6 +96,8 @@ resource "aws_subnet" "internal" {
   depends_on = [aws_vpc_ipam_pool_cidr.vpc]
 }
 
+## External routing
+
 # Internet gateway to provide access to internet for external subnet
 resource "aws_internet_gateway" "main" {
   vpc_id = aws_vpc.main.id
@@ -126,7 +128,42 @@ resource "aws_route_table_association" "external" {
   route_table_id = aws_route_table.external.id
 }
 
-# Security Groups
+## Internal routing
+
+# NAT gateway for internet access from internal subnet instances
+# Note: Public IPs are managed automatically as workload expands
+resource "aws_nat_gateway" "main" {
+  # Set up NAT gateway in all AZs automatically
+  availability_mode = "regional"
+  vpc_id            = aws_vpc.main.id
+
+  tags = {
+    Name = "main"
+  }
+}
+
+# Routing table for private subnet accessing internat via NAT gateway
+resource "aws_route_table" "internal" {
+  vpc_id = aws_vpc.main.id
+
+  # Route all non-local traffic via NAT gateway
+  route {
+    cidr_block     = "0.0.0.0/0"
+    nat_gateway_id = aws_nat_gateway.main.id
+  }
+
+  tags = {
+    Name = "internal"
+  }
+}
+
+resource "aws_route_table_association" "internal" {
+  for_each       = toset(data.aws_availability_zones.available.names)
+  subnet_id      = aws_subnet.internal[each.key].id
+  route_table_id = aws_route_table.internal.id
+}
+
+## Security Groups
 
 # Access to the internet
 resource "aws_security_group" "outband" {

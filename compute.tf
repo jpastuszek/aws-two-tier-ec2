@@ -1,4 +1,13 @@
-# Access to services hosted
+## AMIs used
+
+# Find latest Amazon provided AMI for Ubuntu 24.04
+data "aws_ami" "ubuntu" {
+  owners      = ["amazon"]
+  name_regex  = "ubuntu-noble-24.04-amd64-server-"
+  most_recent = true
+}
+
+## Access to services hosted
 
 # HTTPS services
 resource "aws_security_group" "service_https" {
@@ -11,6 +20,7 @@ resource "aws_security_group" "service_https" {
   }
 }
 
+# FIXME: Split this to additional SG
 resource "aws_vpc_security_group_ingress_rule" "service_http" {
   security_group_id = aws_security_group.service_https.id
   cidr_ipv4         = "0.0.0.0/0"
@@ -27,7 +37,7 @@ resource "aws_vpc_security_group_ingress_rule" "service_https" {
   to_port           = 443
 }
 
-# Roles and profiles
+## Policies
 
 # Allow EC2 instance to assum this role
 data "aws_iam_policy_document" "ec2_assume_role" {
@@ -43,6 +53,8 @@ data "aws_iam_policy_document" "ec2_assume_role" {
   }
 }
 
+## Frontend server
+
 # Role for frontend instances
 resource "aws_iam_role" "frontend" {
   name               = "frontend"
@@ -53,15 +65,6 @@ resource "aws_iam_instance_profile" "frontend" {
   name = "frontend"
   role = aws_iam_role.frontend.name
 }
-
-# Find latest Amazon provided AMI for Ubuntu 24.04
-data "aws_ami" "ubuntu" {
-  owners      = ["amazon"]
-  name_regex  = "ubuntu-noble-24.04-amd64-server-"
-  most_recent = true
-}
-
-## Frontend server
 
 # Provision frontend instance to external subnet
 resource "aws_instance" "frontend" {
@@ -106,4 +109,50 @@ resource "aws_eip" "frontend" {
   }
 
   depends_on = [aws_internet_gateway.main]
+}
+
+## Backend server
+
+# Role for backend instances
+resource "aws_iam_role" "backend" {
+  name               = "backend"
+  assume_role_policy = data.aws_iam_policy_document.ec2_assume_role.json
+}
+
+resource "aws_iam_instance_profile" "backend" {
+  name = "backend"
+  role = aws_iam_role.backend.name
+}
+
+# Provision backend instance to internal subnet
+resource "aws_instance" "backend" {
+  # Use latest Debina AMI
+  ami           = data.aws_ami.ubuntu.id
+  instance_type = "t3.micro"
+
+  subnet_id = aws_subnet.internal["eu-west-1a"].id
+  vpc_security_group_ids = [
+    aws_security_group.outband.id,
+    aws_security_group.admin_service_ssh.id,
+    aws_security_group.service_https.id,
+  ]
+
+  iam_instance_profile = aws_iam_instance_profile.backend.name
+
+  # Configure a web server
+  user_data_replace_on_change = true
+  user_data                   = file("user_data-backend.sh")
+
+  metadata_options {
+    http_tokens = "required" # Enforce IMDSv2
+  }
+
+  tags = {
+    Name = "backend"
+  }
+
+  # Don't recreate when new AMI is released
+  lifecycle {
+    ignore_changes = [ami]
+  }
 }
