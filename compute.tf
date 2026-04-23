@@ -11,17 +11,17 @@ resource "aws_security_group" "service_https" {
   }
 }
 
-resource "aws_vpc_security_group_ingress_rule" "service_https-ipv4" {
+resource "aws_vpc_security_group_ingress_rule" "service_http" {
   security_group_id = aws_security_group.service_https.id
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "tcp"
-  from_port         = 443
-  to_port           = 443
+  from_port         = 80
+  to_port           = 80
 }
 
-resource "aws_vpc_security_group_ingress_rule" "service_https-ipv6" {
+resource "aws_vpc_security_group_ingress_rule" "service_https" {
   security_group_id = aws_security_group.service_https.id
-  cidr_ipv6         = "::/0"
+  cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "tcp"
   from_port         = 443
   to_port           = 443
@@ -55,22 +55,22 @@ resource "aws_iam_instance_profile" "frontend" {
 }
 
 # Find latest Amazon provided AMI for Ubuntu 24.04
-data "aws_ami" "debian" {
+data "aws_ami" "ubuntu" {
   owners      = ["amazon"]
   name_regex  = "ubuntu-noble-24.04-amd64-server-"
   most_recent = true
 }
 
-# TODO: profile, SG, keys?, mdsv2
+## Frontend server
 
 # Provision frontend instance to external subnet
 resource "aws_instance" "frontend" {
   # Use latest Debina AMI
-  ami           = data.aws_ami.debian.id
+  ami           = data.aws_ami.ubuntu.id
   instance_type = "t3.micro"
 
   subnet_id = aws_subnet.external["eu-west-1a"].id
-  security_groups = [
+  vpc_security_group_ids = [
     aws_security_group.outband.id,
     aws_security_group.admin_service_ssh.id,
     aws_security_group.service_https.id,
@@ -78,16 +78,32 @@ resource "aws_instance" "frontend" {
 
   iam_instance_profile = aws_iam_instance_profile.frontend.name
 
+  # Configure a web server
+  user_data_replace_on_change = true
+  user_data                   = file("user_data-frontend.sh")
+
   metadata_options {
     http_tokens = "required" # Enforce IMDSv2
   }
 
   tags = {
-    Name = "external"
+    Name = "fronted"
   }
 
   # Don't recreate when new AMI is released
   lifecycle {
     ignore_changes = [ami]
   }
+}
+
+# Allocate static public IP address for frontend server
+resource "aws_eip" "frontend" {
+  domain   = "vpc"
+  instance = aws_instance.frontend.id
+
+  tags = {
+    Name = "fronted"
+  }
+
+  depends_on = [aws_internet_gateway.main]
 }

@@ -141,11 +141,12 @@ resource "aws_security_group" "outband" {
 
 resource "aws_vpc_security_group_egress_rule" "outband-ipv4" {
   security_group_id = aws_security_group.outband.id
-  cidr_ipv4         = "0.0.0.0/0" # Any IP
-  ip_protocol       = "-1"        # All protocols and ports
+
+  cidr_ipv4   = "0.0.0.0/0" # Any IP
+  ip_protocol = "-1"        # All protocols and ports
 }
 
-# Internall access
+## Internall access
 
 # Access to instances for administraiton puposes
 resource "aws_security_group" "admin_access" {
