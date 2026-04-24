@@ -9,6 +9,25 @@ data "aws_ami" "ubuntu" {
 
 ## Access to services hosted
 
+# HTTP services
+resource "aws_security_group" "service_http" {
+  name        = "service_http"
+  description = "Allow HTTP inbound traffic"
+  vpc_id      = aws_vpc.main.id
+
+  tags = {
+    Name = "service_http"
+  }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "service_http" {
+  security_group_id = aws_security_group.service_http.id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 80
+  to_port           = 80
+}
+
 # HTTPS services
 resource "aws_security_group" "service_https" {
   name        = "service_https"
@@ -18,15 +37,6 @@ resource "aws_security_group" "service_https" {
   tags = {
     Name = "service_https"
   }
-}
-
-# FIXME: Split this to additional SG
-resource "aws_vpc_security_group_ingress_rule" "service_http" {
-  security_group_id = aws_security_group.service_https.id
-  cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "tcp"
-  from_port         = 80
-  to_port           = 80
 }
 
 resource "aws_vpc_security_group_ingress_rule" "service_https" {
@@ -39,7 +49,7 @@ resource "aws_vpc_security_group_ingress_rule" "service_https" {
 
 ## Policies
 
-# Allow EC2 instance to assum this role
+# Allow EC2 instance to assume given role
 data "aws_iam_policy_document" "ec2_assume_role" {
   statement {
     effect = "Allow"
@@ -72,10 +82,11 @@ resource "aws_instance" "frontend" {
   ami           = data.aws_ami.ubuntu.id
   instance_type = "t3.micro"
 
-  subnet_id = aws_subnet.external["eu-west-1a"].id
+  subnet_id = element([for k, v in aws_subnet.external : v.id], 1)
   vpc_security_group_ids = [
     aws_security_group.outband.id,
     aws_security_group.admin_service_ssh.id,
+    aws_security_group.service_http.id,
     aws_security_group.service_https.id,
   ]
 
@@ -99,7 +110,7 @@ resource "aws_instance" "frontend" {
   }
 }
 
-# Allocate static public IP address for frontend server
+# # Allocate static public IP address for frontend server
 resource "aws_eip" "frontend" {
   domain   = "vpc"
   instance = aws_instance.frontend.id
@@ -130,11 +141,12 @@ resource "aws_instance" "backend" {
   ami           = data.aws_ami.ubuntu.id
   instance_type = "t3.micro"
 
-  subnet_id = aws_subnet.internal["eu-west-1a"].id
+  subnet_id = element([for k, v in aws_subnet.internal : v.id], 2)
   vpc_security_group_ids = [
     aws_security_group.outband.id,
     aws_security_group.admin_service_ssh.id,
-    aws_security_group.service_https.id,
+    # Note that in real usecase one would use TLS for internal traffic as well
+    aws_security_group.service_http.id,
   ]
 
   iam_instance_profile = aws_iam_instance_profile.backend.name

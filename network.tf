@@ -1,4 +1,6 @@
-# IP pools for VPC
+## VPC and subnets
+
+# IPAM setup for region
 resource "aws_vpc_ipam" "main" {
   description = "Main"
   operating_regions {
@@ -10,7 +12,7 @@ resource "aws_vpc_ipam" "main" {
   }
 }
 
-# Main region IP pool
+# Main IP pool for region
 resource "aws_vpc_ipam_pool" "main" {
   address_family = "ipv4"
   ipam_scope_id  = aws_vpc_ipam.main.private_default_scope_id
@@ -22,16 +24,14 @@ resource "aws_vpc_ipam_pool" "main" {
   }
 }
 
-# Allow for 16 regions and 16 networks in each with current region at 10.0/12
-# TODO: Consider addyng region network mappings for planned regions
 resource "aws_vpc_ipam_pool_cidr" "main" {
   ipam_pool_id = aws_vpc_ipam_pool.main.id
-  cidr         = "10.0.0.0/12"
+  cidr         = "${var.region_pool_network}/${var.region_pool_netmask}"
 }
 
 resource "aws_vpc" "main" {
   ipv4_ipam_pool_id   = aws_vpc_ipam_pool.main.id
-  ipv4_netmask_length = 16
+  ipv4_netmask_length = var.vpc_netmask
 
   depends_on = [aws_vpc_ipam_pool_cidr.main]
 
@@ -66,12 +66,11 @@ resource "aws_vpc_ipam_pool_cidr" "vpc" {
 }
 
 # External subnet for hosts that can be reached directly from internet
-# Using /21 subnets for 32 subnets and 2k hosts each
 resource "aws_subnet" "external" {
   for_each            = toset(data.aws_availability_zones.available.names)
   vpc_id              = aws_vpc.main.id
   ipv4_ipam_pool_id   = aws_vpc_ipam_pool.vpc.id
-  ipv4_netmask_length = 21
+  ipv4_netmask_length = var.subnet_netmask
   availability_zone   = each.value
 
   tags = {
@@ -86,7 +85,7 @@ resource "aws_subnet" "internal" {
   for_each            = toset(data.aws_availability_zones.available.names)
   vpc_id              = aws_vpc.main.id
   ipv4_ipam_pool_id   = aws_vpc_ipam_pool.vpc.id
-  ipv4_netmask_length = 21
+  ipv4_netmask_length = var.subnet_netmask
   availability_zone   = each.value
 
   tags = {
@@ -131,7 +130,7 @@ resource "aws_route_table_association" "external" {
 ## Internal routing
 
 # NAT gateway for internet access from internal subnet instances
-# Note: Public IPs are managed automatically as workload expands
+# Note: Public IPs are managed automatically as workload expands to AZs
 resource "aws_nat_gateway" "main" {
   # Set up NAT gateway in all AZs automatically
   availability_mode = "regional"
@@ -142,7 +141,7 @@ resource "aws_nat_gateway" "main" {
   }
 }
 
-# Routing table for private subnet accessing internat via NAT gateway
+# Routing table for private subnet accessing internet via NAT gateway
 resource "aws_route_table" "internal" {
   vpc_id = aws_vpc.main.id
 
@@ -165,7 +164,7 @@ resource "aws_route_table_association" "internal" {
 
 ## Security Groups
 
-# Access to the internet
+# Egress access to all hosts
 resource "aws_security_group" "outband" {
   name        = "outband"
   description = "Allow all outbound traffic"
@@ -176,16 +175,14 @@ resource "aws_security_group" "outband" {
   }
 }
 
-resource "aws_vpc_security_group_egress_rule" "outband-ipv4" {
+resource "aws_vpc_security_group_egress_rule" "outband" {
   security_group_id = aws_security_group.outband.id
 
   cidr_ipv4   = "0.0.0.0/0" # Any IP
   ip_protocol = "-1"        # All protocols and ports
 }
 
-## Internall access
-
-# Access to instances for administraiton puposes
+# Allows to access other instances for administraiton puposes
 resource "aws_security_group" "admin_access" {
   name        = "admin_access"
   description = "Allow administration access to instances"
@@ -196,8 +193,7 @@ resource "aws_security_group" "admin_access" {
   }
 }
 
-# Allow access to VPC network
-resource "aws_vpc_security_group_egress_rule" "admin_access-ssh_ipv4" {
+resource "aws_vpc_security_group_egress_rule" "admin_access-ssh" {
   security_group_id = aws_security_group.admin_access.id
   cidr_ipv4         = aws_vpc.main.cidr_block
   ip_protocol       = "tcp"
@@ -205,7 +201,7 @@ resource "aws_vpc_security_group_egress_rule" "admin_access-ssh_ipv4" {
   to_port           = 22
 }
 
-# SSH access
+# Expose SSH service to admin_access assigned instances or endpoints
 resource "aws_security_group" "admin_service_ssh" {
   name        = "admin_service_ssh"
   description = "Allow SSH inbound traffic from admin_access"
@@ -216,7 +212,7 @@ resource "aws_security_group" "admin_service_ssh" {
   }
 }
 
-resource "aws_vpc_security_group_ingress_rule" "admin_service_ssh-ipv4" {
+resource "aws_vpc_security_group_ingress_rule" "admin_service_ssh" {
   security_group_id            = aws_security_group.admin_service_ssh.id
   referenced_security_group_id = aws_security_group.admin_access.id
   ip_protocol                  = "tcp"
@@ -224,12 +220,11 @@ resource "aws_vpc_security_group_ingress_rule" "admin_service_ssh-ipv4" {
   to_port                      = 22
 }
 
-# Endpoints
+## Endpoints
 
 # EC2 Instance Connect Endpoint for SSH access to instances
 resource "aws_ec2_instance_connect_endpoint" "external" {
-  # Set up only one due to low quota on free account
-  for_each           = toset(slice(sort(data.aws_availability_zones.available.names), 0, 1))
+  for_each           = toset(slice(sort(data.aws_availability_zones.available.names), 0, var.ec2_connect_endpoints))
   subnet_id          = aws_subnet.external[each.value].id
   security_group_ids = [aws_security_group.admin_access.id]
 }
