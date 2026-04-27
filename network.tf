@@ -30,6 +30,7 @@ resource "aws_vpc_ipam_pool_cidr" "main" {
 }
 
 resource "aws_vpc" "main" {
+  # VPC allocates it's CIDR from main pool
   ipv4_ipam_pool_id   = aws_vpc_ipam_pool.main.id
   ipv4_netmask_length = var.vpc_netmask
 
@@ -40,7 +41,7 @@ resource "aws_vpc" "main" {
   }
 }
 
-# IP poll for the main VPC
+# IP poll for the main VPC for subnet allocation
 resource "aws_vpc_ipam_pool" "vpc" {
   address_family      = "ipv4"
   ipam_scope_id       = aws_vpc_ipam.main.private_default_scope_id
@@ -182,7 +183,7 @@ resource "aws_vpc_security_group_egress_rule" "outband" {
   ip_protocol = "-1"        # All protocols and ports
 }
 
-# Allows to access other instances for administraiton puposes
+# Allows to access other instances for administration purposes
 resource "aws_security_group" "admin_access" {
   name        = "admin_access"
   description = "Allow administration access to instances"
