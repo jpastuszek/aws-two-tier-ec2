@@ -14,4 +14,10 @@
  *    - It will serve an example page on HTTP.
  *
  * This configuration can be provisioned with `terraform` or `tofu` `apply` command given AWS access key and default region are configured.
+ *
+ * To allow access to public web service, set `allow_frontend_services` input variable to map of description and CIDR.
+ *
+ * ```sh
+ * tofu apply -var 'allow_frontend_services={"Office IP": "<your public IP>/32"}'
+ * ```
  */

@@ -58,3 +58,16 @@ variable "ec2_connect_endpoints" {
   # Set up only one due to low quota on free account
   default = 1
 }
+
+variable "allow_frontend_services" {
+  description = "IP addresses allowed to access fronted services"
+  type        = map(string)
+
+  validation {
+    condition     = alltrue([for k, v in var.allow_frontend_services : can(cidrnetmask(v))])
+    error_message = "Must be a valid CIDR"
+  }
+
+  # No access by default
+  default = {}
+}

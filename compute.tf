@@ -7,46 +7,6 @@ data "aws_ami" "ubuntu" {
   most_recent = true
 }
 
-## Access to services hosted
-
-# HTTP services
-resource "aws_security_group" "service_http" {
-  name        = "service_http"
-  description = "Allow HTTP inbound traffic"
-  vpc_id      = aws_vpc.main.id
-
-  tags = {
-    Name = "service_http"
-  }
-}
-
-resource "aws_vpc_security_group_ingress_rule" "service_http" {
-  security_group_id = aws_security_group.service_http.id
-  cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "tcp"
-  from_port         = 80
-  to_port           = 80
-}
-
-# HTTPS services
-resource "aws_security_group" "service_https" {
-  name        = "service_https"
-  description = "Allow HTTPS inbound traffic"
-  vpc_id      = aws_vpc.main.id
-
-  tags = {
-    Name = "service_https"
-  }
-}
-
-resource "aws_vpc_security_group_ingress_rule" "service_https" {
-  security_group_id = aws_security_group.service_https.id
-  cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "tcp"
-  from_port         = 443
-  to_port           = 443
-}
-
 ## Policies
 
 # Allow EC2 instance to assume given role
@@ -86,8 +46,9 @@ resource "aws_instance" "frontend" {
   vpc_security_group_ids = [
     aws_security_group.outband.id,
     aws_security_group.admin_service_ssh.id,
-    aws_security_group.service_http.id,
-    aws_security_group.service_https.id,
+    aws_security_group.frontend_service.id,
+    # Allow access to backend service
+    aws_security_group.backend_access.id,
   ]
 
   iam_instance_profile = aws_iam_instance_profile.frontend.name
@@ -145,8 +106,7 @@ resource "aws_instance" "backend" {
   vpc_security_group_ids = [
     aws_security_group.outband.id,
     aws_security_group.admin_service_ssh.id,
-    # Note that in real usecase one would use TLS for internal traffic as well
-    aws_security_group.service_http.id,
+    aws_security_group.backend_service.id,
   ]
 
   iam_instance_profile = aws_iam_instance_profile.backend.name
