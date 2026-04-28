@@ -79,8 +79,27 @@ resource "aws_eip" "frontend" {
   tags = {
     Name = "fronted"
   }
+}
 
-  depends_on = [aws_internet_gateway.main]
+data "http" "frontend" {
+  url = "http://${aws_eip.frontend.public_ip}"
+  retry {
+    attempts     = 10
+    min_delay_ms = 200
+  }
+
+  depends_on = [aws_eip.frontend]
+}
+
+check "frontend" {
+  assert {
+    condition     = data.http.frontend.status_code == 200
+    error_message = "Fronted URL ${data.http.frontend.url} returned an unhealthy status code"
+  }
+  assert {
+    condition     = can(regex("Caddy Web Server", data.http.frontend.response_body))
+    error_message = "Fronted URL ${data.http.frontend.url} returned an unhealthy status code"
+  }
 }
 
 ## Backend server

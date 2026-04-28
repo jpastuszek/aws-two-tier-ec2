@@ -78,7 +78,11 @@ resource "aws_subnet" "external" {
     Name = "external-${each.value}"
   }
 
-  depends_on = [aws_vpc_ipam_pool_cidr.vpc]
+  depends_on = [
+    aws_vpc_ipam_pool_cidr.vpc,
+    # Make sure gateway is available before instances can be provisioned
+    aws_internet_gateway.main
+  ]
 }
 
 # Internal subnet for hosts that are not reachable directly from internet
@@ -93,7 +97,11 @@ resource "aws_subnet" "internal" {
     Name = "internal-${each.value}"
   }
 
-  depends_on = [aws_vpc_ipam_pool_cidr.vpc]
+  depends_on = [
+    aws_vpc_ipam_pool_cidr.vpc,
+    # Make sure gateway is available before instances can be provisioned
+    aws_nat_gateway.main
+  ]
 }
 
 ## External routing
