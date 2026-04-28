@@ -71,7 +71,16 @@ resource "aws_instance" "frontend" {
   }
 }
 
-# # Allocate static public IP address for frontend server
+# Show instance information
+output "frontend_instance_id" {
+  value = aws_instance.frontend.id
+}
+
+output "frontend_private_ip" {
+  value = aws_instance.frontend.private_ip
+}
+
+# Allocate static public IP address for frontend server
 resource "aws_eip" "frontend" {
   domain   = "vpc"
   instance = aws_instance.frontend.id
@@ -87,10 +96,9 @@ data "http" "frontend" {
     attempts     = 10
     min_delay_ms = 200
   }
-
-  depends_on = [aws_eip.frontend]
 }
 
+# Validate that provisioned service is working
 check "frontend" {
   assert {
     condition     = data.http.frontend.status_code == 200
@@ -100,6 +108,15 @@ check "frontend" {
     condition     = can(regex("Caddy Web Server", data.http.frontend.response_body))
     error_message = "Fronted URL ${data.http.frontend.url} returned an unhealthy status code"
   }
+}
+
+# Provide some output data on provisioned service
+output "frontend_public_ip" {
+  value = aws_eip.frontend.public_ip
+}
+
+output "frontend_public_url" {
+  value = "http://${aws_eip.frontend.public_dns}"
 }
 
 ## Backend server
@@ -146,4 +163,13 @@ resource "aws_instance" "backend" {
   lifecycle {
     ignore_changes = [ami]
   }
+}
+
+# Show instance information
+output "backend_instance_id" {
+  value = aws_instance.backend.id
+}
+
+output "backend_private_ip" {
+  value = aws_instance.backend.private_ip
 }
