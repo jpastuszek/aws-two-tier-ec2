@@ -1,0 +1,37 @@
+name: OpenTofu Format Check and Validate
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+
+jobs:
+  format-and-validate:
+    name: Format Check and Validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "latest"
+
+      - name: OpenTofu Format Check
+        id: fmt
+        run: |
+          tofu fmt -check -diff -recursive
+
+      - name: OpenTofu Init
+        id: init
+        run: |
+          tofu init
+
+      - name: OpenTofu Validate
+        id: validate
+        run: |
+          tofu validate
