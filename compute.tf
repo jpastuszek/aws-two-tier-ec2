@@ -73,11 +73,13 @@ resource "aws_instance" "frontend" {
 
 # Show instance information
 output "frontend_instance_id" {
-  value = aws_instance.frontend.id
+  value       = aws_instance.frontend.id
+  description = "Instance ID for the frontend server"
 }
 
 output "frontend_private_ip" {
-  value = aws_instance.frontend.private_ip
+  value       = aws_instance.frontend.private_ip
+  description = "Private IP of the frontend server"
 }
 
 # Allocate static public IP address for frontend server
@@ -92,11 +94,13 @@ resource "aws_eip" "frontend" {
 
 # Provide some output data on provisioned service
 output "frontend_public_ip" {
-  value = aws_eip.frontend.public_ip
+  value       = aws_eip.frontend.public_ip
+  description = "Public IP of the frontend server"
 }
 
 output "frontend_public_url" {
-  value = "http://${aws_eip.frontend.public_dns}"
+  value       = "http://${aws_eip.frontend.public_dns}"
+  description = "URL for the frontend server web service"
 }
 
 ## Backend server
@@ -147,9 +151,11 @@ resource "aws_instance" "backend" {
 
 # Show instance information
 output "backend_instance_id" {
-  value = aws_instance.backend.id
+  value       = aws_instance.backend.id
+  description = "Instance ID for the backend server"
 }
 
 output "backend_private_ip" {
-  value = aws_instance.backend.private_ip
+  value       = aws_instance.backend.private_ip
+  description = "Private IP of the backend server"
 }

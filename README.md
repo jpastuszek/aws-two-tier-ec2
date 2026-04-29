@@ -96,9 +96,9 @@ No modules.
 
 | Name | Description |
 |------|-------------|
-| <a name="output_backend_instance_id"></a> [backend\_instance\_id](#output\_backend\_instance\_id) | Show instance information |
-| <a name="output_backend_private_ip"></a> [backend\_private\_ip](#output\_backend\_private\_ip) | n/a |
-| <a name="output_frontend_instance_id"></a> [frontend\_instance\_id](#output\_frontend\_instance\_id) | Show instance information |
-| <a name="output_frontend_private_ip"></a> [frontend\_private\_ip](#output\_frontend\_private\_ip) | n/a |
-| <a name="output_frontend_public_ip"></a> [frontend\_public\_ip](#output\_frontend\_public\_ip) | Provide some output data on provisioned service |
-| <a name="output_frontend_public_url"></a> [frontend\_public\_url](#output\_frontend\_public\_url) | n/a |
+| <a name="output_backend_instance_id"></a> [backend\_instance\_id](#output\_backend\_instance\_id) | Instance ID for the backend server |
+| <a name="output_backend_private_ip"></a> [backend\_private\_ip](#output\_backend\_private\_ip) | Private IP of the backend server |
+| <a name="output_frontend_instance_id"></a> [frontend\_instance\_id](#output\_frontend\_instance\_id) | Instance ID for the frontend server |
+| <a name="output_frontend_private_ip"></a> [frontend\_private\_ip](#output\_frontend\_private\_ip) | Private IP of the frontend server |
+| <a name="output_frontend_public_ip"></a> [frontend\_public\_ip](#output\_frontend\_public\_ip) | Public IP of the frontend server |
+| <a name="output_frontend_public_url"></a> [frontend\_public\_url](#output\_frontend\_public\_url) | URL for the frontend server web service |
