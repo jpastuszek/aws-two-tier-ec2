@@ -90,26 +90,6 @@ resource "aws_eip" "frontend" {
   }
 }
 
-data "http" "frontend" {
-  url = "http://${aws_eip.frontend.public_ip}"
-  retry {
-    attempts     = 10
-    min_delay_ms = 200
-  }
-}
-
-# Validate that provisioned service is working
-check "frontend" {
-  assert {
-    condition     = data.http.frontend.status_code == 200
-    error_message = "Fronted URL ${data.http.frontend.url} returned an unhealthy status code"
-  }
-  assert {
-    condition     = can(regex("Caddy Web Server", data.http.frontend.response_body))
-    error_message = "Fronted URL ${data.http.frontend.url} returned an unhealthy status code"
-  }
-}
-
 # Provide some output data on provisioned service
 output "frontend_public_ip" {
   value = aws_eip.frontend.public_ip

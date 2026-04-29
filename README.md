@@ -25,14 +25,12 @@ tofu apply -var 'allow_frontend_services={"Office IP": "<your public IP>/32"}'
 | Name | Version |
 |------|---------|
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.0 |
-| <a name="requirement_http"></a> [http](#requirement\_http) | 3.5.0 |
 
 ## Providers
 
 | Name | Version |
 |------|---------|
 | <a name="provider_aws"></a> [aws](#provider\_aws) | 6.42.0 |
-| <a name="provider_http"></a> [http](#provider\_http) | 3.5.0 |
 
 ## Modules
 
@@ -82,7 +80,6 @@ No modules.
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_iam_policy_document.ec2_assume_role](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_region.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/region) | data source |
-| [http_http.frontend](https://registry.terraform.io/providers/hashicorp/http/3.5.0/docs/data-sources/http) | data source |
 
 ## Inputs
 
@@ -97,4 +94,11 @@ No modules.
 
 ## Outputs
 
-No outputs.
+| Name | Description |
+|------|-------------|
+| <a name="output_backend_instance_id"></a> [backend\_instance\_id](#output\_backend\_instance\_id) | Show instance information |
+| <a name="output_backend_private_ip"></a> [backend\_private\_ip](#output\_backend\_private\_ip) | n/a |
+| <a name="output_frontend_instance_id"></a> [frontend\_instance\_id](#output\_frontend\_instance\_id) | Show instance information |
+| <a name="output_frontend_private_ip"></a> [frontend\_private\_ip](#output\_frontend\_private\_ip) | n/a |
+| <a name="output_frontend_public_ip"></a> [frontend\_public\_ip](#output\_frontend\_public\_ip) | Provide some output data on provisioned service |
+| <a name="output_frontend_public_url"></a> [frontend\_public\_url](#output\_frontend\_public\_url) | n/a |

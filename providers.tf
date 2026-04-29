@@ -4,16 +4,8 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
-    http = {
-      source  = "hashicorp/http"
-      version = "3.5.0"
-    }
   }
 }
-
-# Using default from the environment
-provider "aws" {}
-provider "http" {}
 
 data "aws_region" "current" {}
 data "aws_caller_identity" "current" {}
