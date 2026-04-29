@@ -38,7 +38,6 @@ resource "aws_iam_instance_profile" "frontend" {
 
 # Provision frontend instance to external subnet
 resource "aws_instance" "frontend" {
-  # Use latest Debina AMI
   ami           = data.aws_ami.ubuntu.id
   instance_type = "t3.micro"
 
